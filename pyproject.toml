@@ -37,7 +37,7 @@ dependencies = [
   "openai>=2.45.0,<3",
   # Upper-bounded: litellm ships frequent breaking/security-relevant changes;
   # bump deliberately after review.
-  "litellm>=1.101.0,<1.102",
+  "litellm>=1.101.3,<1.102",
   "google-auth>=2.0.0",
   "boto3>=1.28.0",
   "pydantic>=2.11.3",
@@ -49,7 +49,7 @@ dependencies = [
   "caido-sdk-client>=0.2.0",
   "markdown-it-py>=3.0.0",
   "reportlab>=4.0",
-  "pypdf>=5.0",
+  "pypdf>=7.2.0",
   # 49+ publishes no Intel macOS wheel; the macos-x86_64 release job builds it
   # from the sdist (see build-release.yml).
   "cryptography>=50.0.2",
