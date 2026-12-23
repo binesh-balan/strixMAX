@@ -26,9 +26,15 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5.4.2
       - name: Audit locked dependencies
+        # Ignored advisories (each must name why it does not apply; remove once fixed upstream):
+        # - CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9: Pillow ImageMath INT32_MIN / -1 crash, no fixed
+        #   release yet (13.0.0 is latest). Pillow is only pulled in by reportlab for PDF export;
+        #   neither strix nor reportlab calls ImageMath.
         run: |
           uv export --frozen --no-hashes --no-emit-project --all-groups -o "$RUNNER_TEMP/requirements.txt"
-          uvx "pip-audit==${PIP_AUDIT_VERSION}" --strict --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+          uvx "pip-audit==${PIP_AUDIT_VERSION}" --strict --disable-pip --no-deps \
+            --ignore-vuln CVE-2026-137940 \
+            -r "$RUNNER_TEMP/requirements.txt"
 
   ruff:
     runs-on: ubuntu-latest
