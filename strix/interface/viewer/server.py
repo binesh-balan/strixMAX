@@ -129,6 +129,38 @@ MAX_BODY_BYTES = 1 << 20
 # content type. It carries only an allowlisted telemetry event name.
 _TEXT_PLAIN_POSTS = frozenset({"/api/event"})
 
+# Sent on every viewer response. The viewer renders text that scanned targets
+# influence, so the browser may load code, styles, images and fonts only from
+# the viewer itself (plus inline data images such as screenshots), may connect
+# only back to the viewer, and may not be framed. Inline styles stay allowed
+# because the agent graph positions its nodes with them.
+_CSP_DIRECTIVES: tuple[str, ...] = (
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "media-src 'none'",
+    "object-src 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+)
+CONTENT_SECURITY_POLICY = "; ".join(_CSP_DIRECTIVES)
+SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
+    ("Content-Security-Policy", CONTENT_SECURITY_POLICY),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Opener-Policy", "same-origin"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+)
+
 _TOKEN_QUERY_RE = re.compile(r"(token=)[^&\s\"]*", re.IGNORECASE)
 
 
@@ -189,6 +221,13 @@ def _make_handler(state: _ViewerState) -> type[BaseHTTPRequestHandler]:
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             logger.debug("viewer %s - %s", self.address_string(), redact_token(format % args))
+
+        def end_headers(self) -> None:
+            # Every response, errors and redirects included, carries the same
+            # browser protections.
+            for name, value in SECURITY_HEADERS:
+                self.send_header(name, value)
+            super().end_headers()
 
         def do_GET(self) -> None:
             parts = urlsplit(self.path)
@@ -624,7 +663,6 @@ def _make_handler(state: _ViewerState) -> type[BaseHTTPRequestHandler]:
             self.send_response(HTTPStatus.FOUND)
             self.send_header("Location", location)
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Length", "0")
             if state.redeem_bootstrap(supplied):
                 # HttpOnly (JS never needs it; fetch sends it automatically),
@@ -652,7 +690,6 @@ def _make_handler(state: _ViewerState) -> type[BaseHTTPRequestHandler]:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type or "application/octet-stream")
             self.send_header("Content-Length", str(len(content)))
-            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(content)
 
